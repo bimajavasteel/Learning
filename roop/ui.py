@@ -106,6 +106,8 @@ def create_root(start: Callable[[], None], destroy: Callable[[], None]) -> ctk.C
         variable=skin_value, cursor='hand2',
         command=lambda: setattr(roop.globals, 'skin_restoration_enabled', skin_value.get())
     )
+    if 'face_enhancer' not in roop.globals.frame_processors:
+        skin_switch.configure(state='disabled', text='Skin Restoration (launch with face_enhancer)')
     skin_switch.place(relx=0.1, rely=0.70)
 
     start_button = ctk.CTkButton(root, text='Start', cursor='hand2', command=lambda: select_output_path(start))
