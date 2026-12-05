@@ -180,15 +180,12 @@ def enhance_face(target_face: Face, temp_frame: Frame, frame_index: Optional[int
             fidelity=blend_amount
         )
 
-        # ================= TEMPORAL EMA (SAFE) =================
-        face_id = id(target_face)
-        motion = float(getattr(target_face, "motion", None) or 0.0)
-
-        result_face = temporal_smooth_enhanced(
-            face_id,
-            result_face,
-            motion
-        )
+        # The skin engine owns temporal smoothing when enabled. The legacy cache
+        # keys by Python object identity, which is not stable across video frames.
+        if not roop.globals.skin_restoration_enabled:
+            face_id = id(target_face)
+            motion = float(getattr(target_face, "motion", None) or 0.0)
+            result_face = temporal_smooth_enhanced(face_id, result_face, motion)
 
         if roop.globals.skin_restoration_enabled:
             # Use full-frame coordinates for stable cross-frame identity matching.
