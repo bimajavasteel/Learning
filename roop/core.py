@@ -176,6 +176,9 @@ def limit_resources() -> None:
 
 
 def pre_check() -> bool:
+    if roop.globals.skin_restoration_enabled and 'face_enhancer' not in roop.globals.frame_processors:
+        update_status('Skin restoration requires --frame-processor face_enhancer.', 'ROOP.SKIN-RESTORATION')
+        return False
     if sys.version_info < (3, 9):
         update_status('Python version is not supported - please upgrade to 3.9 or higher.')
         return False
