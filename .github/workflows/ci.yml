@@ -31,6 +31,7 @@ jobs:
     with:
      python-version: 3.9
   - run: pip install -r requirements-headless.txt
+  - run: python -m unittest discover -s tests -v
   - run: python run.py -s .github/examples/source.jpg -t .github/examples/target.mp4 -o .github/examples/output.mp4
     if: matrix.os != 'windows-latest'
   - run: python run.py -s .github\examples\source.jpg -t .github\examples\target.mp4 -o .github\examples\output.mp4
