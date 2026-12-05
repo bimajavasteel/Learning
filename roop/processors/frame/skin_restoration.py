@@ -1,5 +1,5 @@
 """OpenCV-based, opt-in skin restoration stages."""
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Callable, Dict, Optional, Tuple
 import cv2
 import numpy as np
 
@@ -57,7 +57,8 @@ def restore_skin(
     denoise_strength: float = 0.35,
     texture_strength: float = 0.20,
     detail_strength: float = 0.20,
-    temporal_alpha: float = 0.75
+    temporal_alpha: float = 0.75,
+    stage_callback: Optional[Callable[[str, str], None]] = None
 ) -> np.ndarray:
     """Denoise, recover source texture, enhance edges and stabilize skin over time."""
     global _NEXT_ID
@@ -74,17 +75,24 @@ def restore_skin(
     original = face_crop
     mask = _mask_skin(original)
     if not np.any(mask > 0.05):
+        if stage_callback:
+            for stage in ('Skin Denoising', 'Texture Recovery', 'Adaptive Detail Enhancement', 'Temporal Skin Consistency'):
+                stage_callback(stage, 'SKIPPED: no skin region detected')
         return original
 
     # 1. Edge-preserving skin denoising.
     smooth = cv2.bilateralFilter(original, d=5, sigmaColor=24, sigmaSpace=5)
     work = cv2.addWeighted(original, 1.0 - denoise, smooth, denoise, 0)
+    if stage_callback:
+        stage_callback('Skin Denoising', 'DONE' if denoise > 0 else 'SKIPPED: strength=0')
 
     # 2. Recover restrained high-frequency texture from the original crop.
     base = work.astype(np.float32)
     source = original.astype(np.float32)
     texture_layer = source - cv2.GaussianBlur(source, (0, 0), sigmaX=1.25)
     base += texture_layer * (texture * 0.65)
+    if stage_callback:
+        stage_callback('Texture Recovery', 'DONE' if texture > 0 else 'SKIPPED: strength=0')
 
     # 3. Edge-aware detail enhancement; avoid sharpening flat areas.
     if detail > 0:
@@ -94,6 +102,8 @@ def restore_skin(
         adaptive = (0.15 + 0.85 * np.clip(edge / 48.0, 0.0, 1.0))[:, :, None]
         high = base - cv2.GaussianBlur(base, (0, 0), sigmaX=0.85)
         base += high * (detail * 0.55) * adaptive
+    if stage_callback:
+        stage_callback('Adaptive Detail Enhancement', 'DONE' if detail > 0 else 'SKIPPED: strength=0')
     work = np.clip(base, 0, 255).astype(np.uint8)
     mask3 = mask[:, :, None]
     restored = np.clip(
@@ -102,7 +112,8 @@ def restore_skin(
     ).astype(np.uint8)
 
     # 4. Temporal EMA; caller must process video frames in order.
-    if frame_index is not None and face_bbox is not None and len(face_bbox) == 4:
+    temporal_applied = frame_index is not None and face_bbox is not None and len(face_bbox) == 4
+    if temporal_applied:
         bbox = tuple(float(v) for v in face_bbox)
         track_id = _find_track(bbox, frame_index)
         previous = _TRACKS[track_id]["image"] if track_id is not None else None
@@ -122,4 +133,6 @@ def restore_skin(
         stale = [key for key, value in _TRACKS.items() if frame_index - value["frame"] > 3]
         for key in stale:
             _TRACKS.pop(key, None)
+    if stage_callback:
+        stage_callback('Temporal Skin Consistency', 'DONE' if temporal_applied else 'SKIPPED: frame tracking unavailable')
     return restored
