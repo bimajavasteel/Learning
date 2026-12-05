@@ -93,7 +93,7 @@ def parse_args() -> None:
         default=1500.0
     )
 
-    program.add_argument('--skin-restoration', action='store_true', help='enable skin restoration; requires face_enhancer processor')
+    program.add_argument('--skin-restoration', action='store_true', help='enable OpenCV skin restoration; requires face_enhancer processor')
     program.add_argument('--skin-denoise-strength', type=unit_interval, default=0.35)
     program.add_argument('--skin-texture-strength', type=unit_interval, default=0.20)
     program.add_argument('--skin-detail-strength', type=unit_interval, default=0.20)
