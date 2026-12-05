@@ -1,9 +1,9 @@
 """OpenCV-based, opt-in skin restoration stages."""
-from typing import Dict, Optional, Tuple
+from typing import Any, Dict, Optional, Tuple
 import cv2
 import numpy as np
 
-_TRACKS: Dict[int, dict] = {}
+_TRACKS: Dict[int, Dict[str, Any]] = {}
 _NEXT_ID = 1
 
 def _strength(value: float) -> float:
