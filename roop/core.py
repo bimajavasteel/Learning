@@ -26,6 +26,16 @@ warnings.filterwarnings('ignore', category=FutureWarning, module='insightface')
 warnings.filterwarnings('ignore', category=UserWarning, module='torchvision')
 
 
+def unit_interval(value: str) -> float:
+    try:
+        parsed = float(value)
+    except ValueError as exc:
+        raise argparse.ArgumentTypeError('value must be between 0 and 1') from exc
+    if not 0.0 <= parsed <= 1.0:
+        raise argparse.ArgumentTypeError('value must be between 0 and 1')
+    return parsed
+
+
 def parse_args() -> None:
     signal.signal(signal.SIGINT, lambda signal_number, frame: destroy())
     program = argparse.ArgumentParser(formatter_class=lambda prog: argparse.HelpFormatter(prog, max_help_position=100))
@@ -83,6 +93,12 @@ def parse_args() -> None:
         default=1500.0
     )
 
+    program.add_argument('--skin-restoration', action='store_true', help='enable skin restoration; requires face_enhancer processor')
+    program.add_argument('--skin-denoise-strength', type=unit_interval, default=0.35)
+    program.add_argument('--skin-texture-strength', type=unit_interval, default=0.20)
+    program.add_argument('--skin-detail-strength', type=unit_interval, default=0.20)
+    program.add_argument('--skin-temporal-alpha', type=unit_interval, default=0.75)
+
     args = program.parse_args()
 
     roop.globals.source_path = args.source_path
@@ -106,6 +122,11 @@ def parse_args() -> None:
     roop.globals.execution_threads = args.execution_threads
     # enhancer-blend
     roop.globals.face_enhancer_blend = args.face_enhancer_blend
+    roop.globals.skin_restoration_enabled = args.skin_restoration
+    roop.globals.skin_denoise_strength = args.skin_denoise_strength
+    roop.globals.skin_texture_strength = args.skin_texture_strength
+    roop.globals.skin_detail_strength = args.skin_detail_strength
+    roop.globals.skin_temporal_alpha = args.skin_temporal_alpha
     # RealESRGAN temporal stabilizer
     roop.globals.realesrgan_temporal_alpha = args.realesrgan_temporal_alpha
     # 🔧 OPTIMASI D / C / G
