@@ -102,7 +102,7 @@ def create_root(start: Callable[[], None], destroy: Callable[[], None]) -> ctk.C
 
     skin_value = ctk.BooleanVar(value=roop.globals.skin_restoration_enabled)
     skin_switch = ctk.CTkSwitch(
-        root, text='AI Skin Restoration (requires Face Enhancer)',
+        root, text='Skin Restoration (OpenCV; requires Face Enhancer)',
         variable=skin_value, cursor='hand2',
         command=lambda: setattr(roop.globals, 'skin_restoration_enabled', skin_value.get())
     )
