@@ -246,7 +246,16 @@ def process_image(source_path: str, target_path: str, output_path: str) -> None:
     frame = cv2.imread(target_path)
     if frame is None:
         raise RuntimeError(f'Unable to read target image: {target_path}')
-    result = process_frame(None, None, frame)
+    if roop.globals.skin_restoration_enabled:
+        update_status('Starting image skin restoration...', 'ROOP.SKIN-RESTORATION')
+        result = process_frame(
+            None, None, frame,
+            skin_stage_callback=lambda stage, status: update_status(
+                f'{stage}: {status}', 'ROOP.SKIN-RESTORATION'
+            )
+        )
+    else:
+        result = process_frame(None, None, frame)
     if not cv2.imwrite(output_path, result):
         raise RuntimeError(f'Unable to write output image: {output_path}')
 
