@@ -1,6 +1,7 @@
 from typing import Any, List, Callable, Optional
 import cv2
 import threading
+import time
 import numpy as np
 from gfpgan.utils import GFPGANer
 
@@ -146,7 +147,7 @@ def apply_blend_and_color_match(
 # FACE ENHANCE CORE (FIXED)
 # ============================================================
 
-def enhance_face(target_face: Face, temp_frame: Frame, frame_index: Optional[int] = None) -> Frame:
+def enhance_face(target_face: Face, temp_frame: Frame, frame_index: Optional[int] = None, skin_stage_callback=None) -> Frame:
     try:
         face_x1, face_y1, face_x2, face_y2 = map(int, target_face['bbox'])
         pad_x = int((face_x2 - face_x1) * 0.2)
@@ -197,7 +198,8 @@ def enhance_face(target_face: Face, temp_frame: Frame, frame_index: Optional[int
                 denoise_strength=roop.globals.skin_denoise_strength,
                 texture_strength=roop.globals.skin_texture_strength,
                 detail_strength=roop.globals.skin_detail_strength,
-                temporal_alpha=roop.globals.skin_temporal_alpha
+                temporal_alpha=roop.globals.skin_temporal_alpha,
+                stage_callback=skin_stage_callback
             )
 
         temp_frame[y1:y2, x1:x2] = result_face
@@ -211,13 +213,13 @@ def enhance_face(target_face: Face, temp_frame: Frame, frame_index: Optional[int
 # FRAME PROCESSING
 # ============================================================
 
-def process_frame(source_face: Face, reference_face: Face, temp_frame: Frame, frame_index: Optional[int] = None) -> Frame:
+def process_frame(source_face: Face, reference_face: Face, temp_frame: Frame, frame_index: Optional[int] = None, skin_stage_callback=None) -> Frame:
     faces = get_many_faces(temp_frame)
     if not faces:
         return temp_frame
 
     for face in faces:
-        temp_frame = enhance_face(face, temp_frame, frame_index)
+        temp_frame = enhance_face(face, temp_frame, frame_index, skin_stage_callback)
     return temp_frame
 
 
@@ -253,15 +255,54 @@ def process_video(source_path: str, temp_frame_paths: List[str]) -> None:
     if roop.globals.skin_restoration_enabled:
         # Preserve chronological order for temporal association.
         skin_restoration.reset_temporal_state()
+        total = len(temp_frame_paths)
+        started = time.time()
+        progress_step = max(1, total // 100)
+        stage_reported = False
+
+        update_status(
+            f'Started | frames={total} | denoise={roop.globals.skin_denoise_strength:.2f} '
+            f'| texture={roop.globals.skin_texture_strength:.2f} '
+            f'| detail={roop.globals.skin_detail_strength:.2f} '
+            f'| temporal_alpha={roop.globals.skin_temporal_alpha:.2f}',
+            'ROOP.SKIN-RESTORATION'
+        )
+
+        def report_stage(stage: str, status: str) -> None:
+            nonlocal stage_reported
+            update_status(f'{stage}: {status}', 'ROOP.SKIN-RESTORATION')
+            stage_reported = True
+
         for frame_index, frame_path in enumerate(temp_frame_paths):
             frame = cv2.imread(frame_path)
             if frame is None:
-                update_status(f'[Skin Restoration] Unable to read frame: {frame_path}', NAME)
+                update_status(f'Frame {frame_index + 1}/{total}: unable to read; skipped', 'ROOP.SKIN-RESTORATION')
                 continue
-            result = process_frame(None, None, frame, frame_index)
+            callback = report_stage if not stage_reported else None
+            result = process_frame(None, None, frame, frame_index, callback)
             if not cv2.imwrite(frame_path, result):
                 raise RuntimeError(f'Unable to write processed frame: {frame_path}')
+
+            completed = frame_index + 1
+            if completed == total or completed % progress_step == 0:
+                percent = completed * 100.0 / max(total, 1)
+                elapsed = time.time() - started
+                rate = completed / elapsed if elapsed > 0 else 0.0
+                remaining = (total - completed) / rate if rate > 0 else 0.0
+                update_status(
+                    f'Progress {completed}/{total} ({percent:.1f}%) | '
+                    f'{rate:.2f} frames/s | elapsed {elapsed:.1f}s | ETA {remaining:.1f}s',
+                    'ROOP.SKIN-RESTORATION'
+                )
+
+        update_status(f'Completed | {total} frames | elapsed {time.time() - started:.1f}s', 'ROOP.SKIN-RESTORATION')
         return
+
+    if 'face_enhancer' in roop.globals.frame_processors:
+        update_status(
+            'DISABLED: add --skin-restoration to enable the four skin restoration stages.',
+            'ROOP.SKIN-RESTORATION'
+        )
     roop.processors.frame.core.process_video(None, temp_frame_paths, process_frames)
 
 # ============================================================
