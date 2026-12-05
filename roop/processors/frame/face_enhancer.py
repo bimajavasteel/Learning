@@ -304,6 +304,11 @@ def process_video(source_path: str, temp_frame_paths: List[str]) -> None:
                     'ROOP.SKIN-RESTORATION'
                 )
 
+        if not stage_reported:
+            update_status(
+                'No face crop reached the skin engine; stage execution was not observed.',
+                'ROOP.SKIN-RESTORATION'
+            )
         update_status(f'Completed | {total} frames | elapsed {time.time() - started:.1f}s', 'ROOP.SKIN-RESTORATION')
         return
 
