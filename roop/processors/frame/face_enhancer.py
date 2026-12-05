@@ -191,10 +191,11 @@ def enhance_face(target_face: Face, temp_frame: Frame, frame_index: Optional[int
         )
 
         if roop.globals.skin_restoration_enabled:
-            local_bbox = (face_x1 - x1, face_y1 - y1, face_x2 - x1, face_y2 - y1)
+            # Use full-frame coordinates for stable cross-frame identity matching.
+            global_bbox = (face_x1, face_y1, face_x2, face_y2)
             result_face = skin_restoration.restore_skin(
                 result_face,
-                face_bbox=local_bbox,
+                face_bbox=global_bbox,
                 frame_index=frame_index,
                 denoise_strength=roop.globals.skin_denoise_strength,
                 texture_strength=roop.globals.skin_texture_strength,
