@@ -10,6 +10,7 @@ from roop.core import update_status
 from roop.face_analyser import get_many_faces
 from roop.typing import Frame, Face
 from roop.utilities import conditional_download, resolve_relative_path, is_image, is_video
+from roop.processors.frame import skin_restoration
 
 # ============================================================
 # GLOBALS
@@ -145,18 +146,17 @@ def apply_blend_and_color_match(
 # FACE ENHANCE CORE (FIXED)
 # ============================================================
 
-def enhance_face(target_face: Face, temp_frame: Frame) -> Frame:
+def enhance_face(target_face: Face, temp_frame: Frame, frame_index: Optional[int] = None) -> Frame:
     try:
-        x1, y1, x2, y2 = map(int, target_face['bbox'])
-
-        pad_x = int((x2 - x1) * 0.2)
-        pad_y = int((y2 - y1) * 0.2)
+        face_x1, face_y1, face_x2, face_y2 = map(int, target_face['bbox'])
+        pad_x = int((face_x2 - face_x1) * 0.2)
+        pad_y = int((face_y2 - face_y1) * 0.2)
 
         h, w = temp_frame.shape[:2]
-        x1 = max(0, x1 - pad_x)
-        y1 = max(0, y1 - pad_y)
-        x2 = min(w, x2 + pad_x)
-        y2 = min(h, y2 + pad_y)
+        x1 = max(0, face_x1 - pad_x)
+        y1 = max(0, face_y1 - pad_y)
+        x2 = min(w, face_x2 + pad_x)
+        y2 = min(h, face_y2 + pad_y)
 
         face_crop = temp_frame[y1:y2, x1:x2]
         if face_crop.size == 0:
@@ -190,6 +190,18 @@ def enhance_face(target_face: Face, temp_frame: Frame) -> Frame:
             motion
         )
 
+        if roop.globals.skin_restoration_enabled:
+            local_bbox = (face_x1 - x1, face_y1 - y1, face_x2 - x1, face_y2 - y1)
+            result_face = skin_restoration.restore_skin(
+                result_face,
+                face_bbox=local_bbox,
+                frame_index=frame_index,
+                denoise_strength=roop.globals.skin_denoise_strength,
+                texture_strength=roop.globals.skin_texture_strength,
+                detail_strength=roop.globals.skin_detail_strength,
+                temporal_alpha=roop.globals.skin_temporal_alpha
+            )
+
         temp_frame[y1:y2, x1:x2] = result_face
         return temp_frame
 
@@ -201,13 +213,13 @@ def enhance_face(target_face: Face, temp_frame: Frame) -> Frame:
 # FRAME PROCESSING
 # ============================================================
 
-def process_frame(source_face: Face, reference_face: Face, temp_frame: Frame) -> Frame:
+def process_frame(source_face: Face, reference_face: Face, temp_frame: Frame, frame_index: Optional[int] = None) -> Frame:
     faces = get_many_faces(temp_frame)
     if not faces:
         return temp_frame
 
     for face in faces:
-        temp_frame = enhance_face(face, temp_frame)
+        temp_frame = enhance_face(face, temp_frame, frame_index)
     return temp_frame
 
 
@@ -218,24 +230,41 @@ def process_frames(
 ) -> None:
     for frame_path in temp_frame_paths:
         frame = cv2.imread(frame_path)
+        if frame is None:
+            update_status(f'[Enhancer] Unable to read frame: {frame_path}', NAME)
+            if update:
+                update()
+            continue
         result = process_frame(None, None, frame)
-        cv2.imwrite(frame_path, result)
+        if not cv2.imwrite(frame_path, result):
+            raise RuntimeError(f'Unable to write processed frame: {frame_path}')
         if update:
             update()
 
 
 def process_image(source_path: str, target_path: str, output_path: str) -> None:
     frame = cv2.imread(target_path)
+    if frame is None:
+        raise RuntimeError(f'Unable to read target image: {target_path}')
     result = process_frame(None, None, frame)
-    cv2.imwrite(output_path, result)
+    if not cv2.imwrite(output_path, result):
+        raise RuntimeError(f'Unable to write output image: {output_path}')
 
 
 def process_video(source_path: str, temp_frame_paths: List[str]) -> None:
-    roop.processors.frame.core.process_video(
-        None,
-        temp_frame_paths,
-        process_frames
-    )
+    if roop.globals.skin_restoration_enabled:
+        # Preserve chronological order for temporal association.
+        skin_restoration.reset_temporal_state()
+        for frame_index, frame_path in enumerate(temp_frame_paths):
+            frame = cv2.imread(frame_path)
+            if frame is None:
+                update_status(f'[Skin Restoration] Unable to read frame: {frame_path}', NAME)
+                continue
+            result = process_frame(None, None, frame, frame_index)
+            if not cv2.imwrite(frame_path, result):
+                raise RuntimeError(f'Unable to write processed frame: {frame_path}')
+        return
+    roop.processors.frame.core.process_video(None, temp_frame_paths, process_frames)
 
 # ============================================================
 # LIFECYCLE
@@ -260,3 +289,4 @@ def pre_start() -> bool:
 def post_process() -> None:
     clear_face_enhancer()
     TEMPORAL_ENHANCER_CACHE.clear()
+    skin_restoration.reset_temporal_state()
