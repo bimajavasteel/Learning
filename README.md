@@ -54,3 +54,24 @@ Our software uses a lot of third party libraries as well pre-trained models. The
 ## Documentation
 
 Read the [documentation](https://github.com/s0md3v/roop/wiki) for a deep dive.
+
+
+## AI Skin Restoration (optional)
+
+Skin restoration is an optional OpenCV-based post-processing stage inside the `face_enhancer` processor. It does not download another neural model.
+
+Four independently tunable stages:
+- **Skin denoising:** edge-preserving bilateral filtering.
+- **Skin texture recovery:** restrained recovery of source high-frequency texture.
+- **Adaptive skin detail:** edge-aware sharpening to avoid over-sharpening flat regions.
+- **Temporal skin consistency:** face-box association and EMA blending over sequential video frames.
+
+Enable it with the face enhancer:
+
+```bash
+python run.py -s source.jpg -t target.mp4 -o output.mp4 --frame-processor face_swapper face_enhancer --skin-restoration --keep-fps
+```
+
+Optional strengths accept values from `0.0` to `1.0`: `--skin-denoise-strength`, `--skin-texture-strength`, `--skin-detail-strength`, and `--skin-temporal-alpha`.
+
+The engine is disabled by default. Temporal mode processes frames sequentially to preserve frame order and may therefore be slower than the normal parallel face-enhancer path. Results depend on lighting, skin tone, crop quality and resolution. This is classical computer vision, not generative skin reconstruction; inspect output for natural texture and flicker.
