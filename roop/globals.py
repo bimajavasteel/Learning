@@ -27,3 +27,10 @@ face_enhancer_sharpen: float = 0.0
 # === RealESRGAN Globals ===
 realesrgan_temporal_alpha: float = 0.6   # smoothing default (EMA)
 
+
+# Optional OpenCV skin restoration controls (disabled by default).
+skin_restoration_enabled: bool = False
+skin_denoise_strength: float = 0.35
+skin_texture_strength: float = 0.20
+skin_detail_strength: float = 0.20
+skin_temporal_alpha: float = 0.75
