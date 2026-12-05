@@ -100,6 +100,14 @@ def create_root(start: Callable[[], None], destroy: Callable[[], None]) -> ctk.C
     many_faces_switch = ctk.CTkSwitch(root, text='Many faces', variable=many_faces_value, cursor='hand2', command=lambda: setattr(roop.globals, 'many_faces', many_faces_value.get()))
     many_faces_switch.place(relx=0.6, rely=0.65)
 
+    skin_value = ctk.BooleanVar(value=roop.globals.skin_restoration_enabled)
+    skin_switch = ctk.CTkSwitch(
+        root, text='AI Skin Restoration (requires Face Enhancer)',
+        variable=skin_value, cursor='hand2',
+        command=lambda: setattr(roop.globals, 'skin_restoration_enabled', skin_value.get())
+    )
+    skin_switch.place(relx=0.1, rely=0.70)
+
     start_button = ctk.CTkButton(root, text='Start', cursor='hand2', command=lambda: select_output_path(start))
     start_button.place(relx=0.15, rely=0.75, relwidth=0.2, relheight=0.05)
 
