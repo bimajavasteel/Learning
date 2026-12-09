@@ -27,3 +27,9 @@ face_enhancer_sharpen: float = 0.0
 # === RealESRGAN Globals ===
 realesrgan_temporal_alpha: float = 0.6   # smoothing default (EMA)
 
+# === Optional Skin Texture Restoration ===
+skin_restorer: bool = False
+skin_strength: float = 0.30
+skin_texture: float = 0.40
+skin_smoothing: float = 0.10
+skin_detail_preserve: float = 0.85
