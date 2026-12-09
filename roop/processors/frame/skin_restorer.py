@@ -38,7 +38,9 @@ def _make_skin_mask(face: Face, shape: tuple[int, int], origin: tuple[int, int])
     kps = getattr(face, 'kps', None)
     if kps is not None:
         try:
-            points = np.asarray(kps, dtype=np.float32).reshape(-1, 2)
+            points = np.asarray(kps, dtype=np.float32).reshape(-1, 2).copy()
+            points[:, 0] -= origin_x
+            points[:, 1] -= origin_y
             if len(points) >= 5:
                 eye_radius = max(2, int(bw * 0.075))
                 mouth_center = np.mean(points[3:5], axis=0)
