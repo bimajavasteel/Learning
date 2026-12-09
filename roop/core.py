@@ -83,6 +83,13 @@ def parse_args() -> None:
         default=1500.0
     )
 
+    # Optional Skin Texture Restoration (isolated frame processor)
+    program.add_argument('--skin-restorer', help='enable classical skin texture restoration', dest='skin_restorer', action='store_true')
+    program.add_argument('--skin-strength', help='overall texture recovery strength (0.0-2.0)', dest='skin_strength', type=float, default=0.30)
+    program.add_argument('--skin-texture', help='high-frequency texture amount (0.0-2.0)', dest='skin_texture', type=float, default=0.40)
+    program.add_argument('--skin-smoothing', help='bilateral smoothing amount (0.0-1.0)', dest='skin_smoothing', type=float, default=0.10)
+    program.add_argument('--skin-detail-preserve', help='protect strong facial edges (0.0-1.0)', dest='skin_detail_preserve', type=float, default=0.85)
+
     args = program.parse_args()
 
     roop.globals.source_path = args.source_path
@@ -104,6 +111,16 @@ def parse_args() -> None:
     roop.globals.max_memory = args.max_memory
     roop.globals.execution_providers = decode_execution_providers(args.execution_provider)
     roop.globals.execution_threads = args.execution_threads
+    roop.globals.skin_restorer = args.skin_restorer
+    roop.globals.skin_strength = args.skin_strength
+    roop.globals.skin_texture = args.skin_texture
+    roop.globals.skin_smoothing = args.skin_smoothing
+    roop.globals.skin_detail_preserve = args.skin_detail_preserve
+
+    # Automatically append the optional processor without changing the default pipeline.
+    if args.skin_restorer and 'skin_restorer' not in roop.globals.frame_processors:
+        roop.globals.frame_processors.append('skin_restorer')
+
     # enhancer-blend
     roop.globals.face_enhancer_blend = args.face_enhancer_blend
     # RealESRGAN temporal stabilizer
