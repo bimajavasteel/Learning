@@ -17,12 +17,15 @@ def _clamp(value: float, low: float, high: float) -> float:
     return max(low, min(high, float(value)))
 
 
-def _make_skin_mask(face: Face, shape: tuple[int, int]) -> np.ndarray:
+def _make_skin_mask(face: Face, shape: tuple[int, int], origin: tuple[int, int]) -> np.ndarray:
     """Build a conservative face-oval mask and exclude eyes and mouth."""
     height, width = shape
     mask = np.zeros((height, width), dtype=np.float32)
+    origin_x, origin_y = origin
 
     x1, y1, x2, y2 = np.asarray(face.bbox, dtype=np.float32)
+    x1, x2 = x1 - origin_x, x2 - origin_x
+    y1, y2 = y1 - origin_y, y2 - origin_y
     bw = max(1.0, x2 - x1)
     bh = max(1.0, y2 - y1)
 
@@ -91,11 +94,16 @@ def restore_skin_texture(frame: Frame, face: Face) -> Frame:
         edge_strength = np.abs(gradient)
         edge_limit = float(np.percentile(edge_strength, 80)) + 1e-6
         edge_gate = 1.0 - edge_preserve * np.clip(edge_strength / edge_limit, 0.0, 1.0)
-        skin_mask = _make_skin_mask(face, crop.shape[:2])
+        skin_mask = _make_skin_mask(face, crop.shape[:2], (x1, y1))
         effective_mask = skin_mask * edge_gate
 
         gain = strength * texture_amount * 0.65
-        restored = smoothed.astype(np.float32) + detail * gain * effective_mask[..., None]
+        original_float = crop.astype(np.float32)
+        restored = (
+            original_float
+            + (smoothed.astype(np.float32) - original_float) * skin_mask[..., None]
+            + detail * gain * effective_mask[..., None]
+        )
         frame[y1:y2, x1:x2] = np.clip(restored, 0, 255).astype(np.uint8)
         return frame
     except Exception as error:
